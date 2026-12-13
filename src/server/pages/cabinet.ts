@@ -85,8 +85,8 @@ function filterChips(url: URL, subjects: string[], current: string, withAll: boo
 }
 
 // Кнопки в шапці кабінету (true — показати), для учня і для вчителя
-const SHOW_CHAT_BTN = false;
-const SHOW_SETTINGS_BTN = false;
+const SHOW_CHAT_BTN = true;
+const SHOW_SETTINGS_BTN = true;
 // Кнопки вивантаження оцінок у Excel у кабінеті вчителя (true — показати)
 const SHOW_EXPORT_BTNS = false;
 
