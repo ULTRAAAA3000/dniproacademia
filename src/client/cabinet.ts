@@ -3,7 +3,6 @@ import {
   openModal, closeModal, removeSmoothly,
 } from "./common";
 import { startSettings, openSettings, closeSettings } from "./settings";
-import { startChat, openChatPage } from "./chat";
 import { startLive } from "./live";
 import { startCalc } from "./calc";
 
@@ -323,9 +322,7 @@ function handleActions(target: HTMLElement): boolean {
   const act = actionEl.dataset.act;
   const id = actionEl.dataset.id || "";
 
-  if (act === "open-chat") {
-    openChatPage();
-  } else if (act === "open-settings") {
+  if (act === "open-settings") {
     openSettings();
   } else if (act === "close-settings") {
     closeSettings();
@@ -496,7 +493,6 @@ function startClicks(): void {
 
 startSettings();
 startClicks();
-startChat();
 startLive();
 startCalc();
 

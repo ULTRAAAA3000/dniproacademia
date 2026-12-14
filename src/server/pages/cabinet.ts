@@ -84,9 +84,8 @@ function filterChips(url: URL, subjects: string[], current: string, withAll: boo
   return html + "</div>";
 }
 
-// Кнопки в шапці кабінету (true — показати), для учня і для вчителя
-const SHOW_CHAT_BTN = false;
-const SHOW_SETTINGS_BTN = false;
+// Кнопка налаштувань у шапці кабінету (true — показати), для учня і для вчителя
+const SHOW_SETTINGS_BTN = true;
 // Кнопки вивантаження оцінок у Excel у кабінеті вчителя (true — показати)
 const SHOW_EXPORT_BTNS = false;
 
@@ -95,10 +94,6 @@ export async function renderHeader(env: Env, user: User, teacher: boolean): Prom
   let roleName = "Учень";
   if (teacher) roleName = "Вчитель";
   const fullName = esc(user.last_name + " " + user.first_name);
-
-  const unread = await db.countUnreadMessages(env.DB, user.id);
-  let badge = "";
-  if (unread > 0) badge = '<span class="da-notif-badge">' + unread + "</span>";
 
   const dark =
     '<div class="da-settings-row"><div><div class="da-settings-row-text">Темна тема</div><div class="da-settings-row-sub">Зменшує навантаження на очі</div></div>' +
@@ -111,14 +106,6 @@ export async function renderHeader(env: Env, user: User, teacher: boolean): Prom
     '<div class="da-color-swatch" data-scheme="orange" style="background:#c2410c" title="Помаранчевий"></div>' +
     '<div class="da-color-swatch" data-scheme="rose" style="background:#be185d" title="Рожевий"></div>';
 
-  let chatBtn = "";
-  if (SHOW_CHAT_BTN) {
-    chatBtn =
-      '<div id="da-chat-btn" data-act="open-chat" role="button" tabindex="0" style="position:relative;width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid #deecea;border-radius:8px;cursor:pointer;color:#6b8f89;flex-shrink:0;user-select:none;">' +
-      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
-      badge + "</div>";
-  }
-
   let settingsBtn = "";
   if (SHOW_SETTINGS_BTN) {
     settingsBtn =
@@ -130,7 +117,6 @@ export async function renderHeader(env: Env, user: User, teacher: boolean): Prom
     '<header class="da-header"><div class="da-header-left">' +
     '<button class="da-menu-toggle" id="da-menu-toggle" aria-label="Меню"><span></span><span></span><span></span></button>' +
     '<span class="da-header-logo">Дніпро Академія</span></div><div class="da-header-right">' +
-    chatBtn +
     settingsBtn +
     '<div class="da-user-badge"><div class="da-user-avatar">' + esc(initials) + '</div><div class="da-user-info"><span class="da-user-name">' + fullName +
     '</span><span class="da-user-role">' + roleName + "</span></div></div>" +
@@ -726,62 +712,9 @@ export async function renderTeacher(env: Env, url: URL, user: User): Promise<str
   );
 }
 
-const EMOJIS = ["😀", "😂", "😍", "😎", "🤔", "😢", "😡", "👍", "👎", "❤️", "🎉", "🔥", "✅", "❌", "📚", "✏️", "📝", "🏆", "💡", "⚡", "🎯", "💪", "🙏", "👏", "🤝"];
-
-export async function renderChat(env: Env, url: URL, user: User): Promise<string> {
-  const params = new URLSearchParams(url.searchParams);
-  params.delete("da_view");
-  params.delete("da_chat");
-  const backText = params.toString();
-  let backUrl = url.pathname;
-  if (backText) backUrl += "?" + backText;
-
-  const svg = (paths: string, size: number, extra: string) =>
-    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (extra || "currentColor") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths + "</svg>";
-
-  let emojiHtml = "";
-  for (let i = 0; i < EMOJIS.length; i++) {
-    emojiHtml += '<span data-emoji="' + EMOJIS[i] + '">' + EMOJIS[i] + "</span>";
-  }
-
-  const chat =
-    '<div class="da-chat-wrap" id="da-chat-wrap"><div class="da-chat-sidebar" id="da-chat-sidebar"><div class="da-chat-sidebar-head"><span class="da-chat-sidebar-title">Повідомлення</span>' +
-    '<a href="' + esc(backUrl) + '" class="da-chat-back-btn" title="Назад">' + svg('<polyline points="15 18 9 12 15 6"/>', 18, "") + "</a></div>" +
-    '<div class="da-chat-search-wrap">' + svg('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 15, "") +
-    '<input type="text" id="da-chat-search" class="da-chat-search-input" placeholder="Пошук за email або ім\'ям..."></div>' +
-    '<div id="da-chat-search-results" class="da-chat-search-results" style="display:none"></div>' +
-    '<div class="da-chat-list" id="da-chat-list"><div class="da-chat-list-loading">Завантаження...</div></div></div>' +
-    '<div class="da-chat-main" id="da-chat-main"><div class="da-chat-empty-state" id="da-chat-empty-state">' +
-    svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 48, "#deecea").replace('stroke-width="2"', 'stroke-width="1.5"') +
-    "<p>Виберіть чат або знайдіть користувача</p></div>" +
-    '<div class="da-chat-window" id="da-chat-window" style="display:none;flex-direction:column;height:100%;">' +
-    '<div class="da-chat-topbar"><div class="da-chat-topbar-left"><div class="da-chat-back-mobile" data-act="chat-back">' + svg('<polyline points="15 18 9 12 15 6"/>', 20, "") + "</div>" +
-    '<div class="da-chat-avatar" id="da-chat-avatar">?</div><div><div class="da-chat-other-name" id="da-chat-other-name">—</div></div></div>' +
-    '<div class="da-chat-topbar-right"><div class="da-chat-menu-btn" data-act="chat-menu">' + svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>', 18, "") + "</div>" +
-    '<div class="da-chat-menu-dropdown" id="da-chat-menu-dropdown" style="display:none;">' +
-    '<div data-act="chat-block">' + svg('<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>', 13, "") + '<span id="da-block-label">Заблокувати</span></div>' +
-    '<div data-act="chat-mute">' + svg('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>', 13, "") + '<span id="da-mute-label">Заглушити</span></div>' +
-    '<div data-act="chat-clear" style="color:#c0392b;">' + svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>', 13, "") + "Очистити чат</div></div></div></div>" +
-    '<div class="da-chat-messages" id="da-chat-messages"></div>' +
-    '<div class="da-emoji-picker" id="da-emoji-picker" style="display:none;">' + emojiHtml + "</div>" +
-    '<div class="da-chat-input-bar"><div class="da-chat-input-btn" data-act="chat-emoji" title="Емодзі">' +
-    svg('<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>', 20, "") + "</div>" +
-    '<label class="da-chat-input-btn" title="Файл">' + svg('<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>', 20, "") +
-    '<input type="file" id="da-chat-file" style="display:none"></label>' +
-    '<label class="da-chat-input-btn" title="Фото / камера">' + svg('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>', 20, "") +
-    '<input type="file" id="da-chat-photo" accept="image/*" capture="environment" style="display:none"></label>' +
-    '<div class="da-chat-input-wrap"><div id="da-chat-file-preview" style="display:none;"></div><textarea id="da-chat-textarea" class="da-chat-textarea" placeholder="Написати повідомлення..." rows="1"></textarea></div>' +
-    '<div class="da-chat-send-btn" data-act="chat-send">' + svg('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>', 18, "") + "</div></div></div></div></div>";
-
-  const isTeacher = user.role === "teacher";
-  return (await renderHeader(env, user, isTeacher)) + chat;
-}
-
 export async function renderCabinetPage(env: Env, url: URL, user: User): Promise<string> {
   let body = "";
-  if (param(url, "da_view") === "chat") {
-    body = await renderChat(env, url, user);
-  } else if (user.role === "teacher") {
+  if (user.role === "teacher") {
     body = await renderTeacher(env, url, user);
   } else {
     body = await renderStudent(env, url, user);

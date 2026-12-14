@@ -26,7 +26,7 @@ interface Words {
   formatLang: string; timeFmt: string; langLabel: string; resetBtn: string; resetConfirm: string;
   panelSchedule: string; panelHomework: string; panelGrades: string; panelSummary: string; panelMaterials: string;
   avgTitle: string; avgSub: string; thSubject: string; thAvg: string; thFinal: string; thStudent: string; thActions: string;
-  scheduleEmpty: string; materialsEmpty: string; hwEmpty: string; gradesEmpty: string; chatTitle: string;
+  scheduleEmpty: string; materialsEmpty: string; hwEmpty: string; gradesEmpty: string;
 }
 
 const WORDS: Record<string, Words> = {
@@ -44,7 +44,6 @@ const WORDS: Record<string, Words> = {
     avgTitle: "Середній бал", avgSub: "за поточний семестр",
     thSubject: "Предмет", thAvg: "Середній бал", thFinal: "Виведена оцінка", thStudent: "Учень", thActions: "",
     scheduleEmpty: "Розклад ще не заповнено.", materialsEmpty: "Матеріали відсутні.", hwEmpty: "Завдань поки немає.", gradesEmpty: "Оцінок ще немає.",
-    chatTitle: "Повідомлення",
   },
   ru: {
     hw: "Задания", grades: "Оценки", schedule: "Расписание", summary: "Средний балл", materials: "Материалы", logout: "Выйти",
@@ -60,7 +59,6 @@ const WORDS: Record<string, Words> = {
     avgTitle: "Средний балл", avgSub: "за текущий семестр",
     thSubject: "Предмет", thAvg: "Средний балл", thFinal: "Итоговая оценка", thStudent: "Ученик", thActions: "",
     scheduleEmpty: "Расписание ещё не заполнено.", materialsEmpty: "Материалы отсутствуют.", hwEmpty: "Заданий пока нет.", gradesEmpty: "Оценок ещё нет.",
-    chatTitle: "Сообщения",
   },
   en: {
     hw: "Homework", grades: "Grades", schedule: "Schedule", summary: "GPA", materials: "Materials", logout: "Logout",
@@ -76,7 +74,6 @@ const WORDS: Record<string, Words> = {
     avgTitle: "GPA", avgSub: "current semester",
     thSubject: "Subject", thAvg: "GPA", thFinal: "Final Grade", thStudent: "Student", thActions: "",
     scheduleEmpty: "Schedule not filled yet.", materialsEmpty: "No materials available.", hwEmpty: "No homework yet.", gradesEmpty: "No grades yet.",
-    chatTitle: "Messages",
   },
 };
 
@@ -220,7 +217,6 @@ function setLanguage(value: string, el: HTMLElement): void {
   setText(".da-avg-title", t.avgTitle);
   setText(".da-avg-sub", t.avgSub);
   setTextList(".da-summary-table thead th", [t.thSubject, t.thAvg, t.thFinal, t.thStudent, t.thActions]);
-  setText(".da-chat-sidebar-title", t.chatTitle);
 
   const empties = document.querySelectorAll(".da-empty");
   for (let i = 0; i < empties.length; i++) {
