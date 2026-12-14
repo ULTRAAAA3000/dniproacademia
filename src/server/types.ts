@@ -91,33 +91,6 @@ export interface MaterialRow {
   teacher_name?: string;
 }
 
-export interface MessageRow {
-  id: number;
-  chat_id: number;
-  sender_id: number;
-  body: string | null;
-  file_name: string | null;
-  file_path: string | null;
-  file_size: number | null;
-  reply_to: number | null;
-  edited_at: string | null;
-  is_deleted: number;
-  is_read: number;
-  created_at: string;
-  sender_name?: string;
-}
-
-export interface ChatListRow {
-  id: number;
-  other_id: number;
-  other_name: string;
-  last_msg: string | null;
-  last_file: string | null;
-  last_at: string | null;
-  unread: number;
-  is_muted: number;
-}
-
 export interface StudentGrades {
   id: number;
   first_name: string;

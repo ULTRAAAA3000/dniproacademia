@@ -275,7 +275,6 @@ async function tabSettings(env: Env, url: URL): Promise<string> {
 
   const submissions = await listStats(env, "submissions/");
   const materials = await listStats(env, "materials/");
-  const chat = await listStats(env, "chat/");
 
   let lastText = lastCleanup;
   if (lastCleanup !== "—") lastText = fmtDateTime(lastCleanup);
@@ -289,8 +288,7 @@ async function tabSettings(env: Env, url: URL): Promise<string> {
     '<div class="da-section"><h2 class="da-section-title">Статистика сховища</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px;">' +
     statCard("Здачі ДЗ учнів", submissions.count + " файлів", formatSize(submissions.size)) +
     statCard("Матеріали вчителів", materials.count + " файлів", formatSize(materials.size)) +
-    statCard("Файли чату", chat.count + " файлів", formatSize(chat.size)) +
-    statCard("Разом", formatSize(submissions.size + materials.size + chat.size), "Останнє очищення: " + esc(lastText)) +
+    statCard("Разом", formatSize(submissions.size + materials.size), "Останнє очищення: " + esc(lastText)) +
     '</div></div>' +
 
     '<div class="da-section"><h2 class="da-section-title">Завантаження файлів</h2><table class="da-settings-table"><tr><td class="da-settings-label">Максимальний розмір файлу (МБ)</td><td>' +

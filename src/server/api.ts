@@ -1,4 +1,4 @@
-import type { Ctx, Env, User, MessageRow, AuditActor } from "./types";
+import type { Ctx, Env, User, AuditActor } from "./types";
 import * as db from "./db";
 import * as auth from "./auth";
 import { sendVerificationEmail } from "./mail";
@@ -6,7 +6,7 @@ import { buildXlsx } from "./xlsx";
 import { maybeDailyCleanup, runCleanup } from "./cleanup";
 import {
   jsonResponse, redirect, esc, cleanText, cleanArea, cleanEmail, toInt, getIp, isValidIp, randomHex,
-  nowSql, fmtTime, fmtDate, sqlToSeconds, formatSize, fileExt, safeFileName, todayKyiv,
+  nowSql, fmtTime, fmtDate, fileExt, safeFileName, todayKyiv,
 } from "./utils";
 
 function str(form: FormData, name: string): string {
@@ -35,74 +35,10 @@ function actorOf(user: User): AuditActor {
   return { id: user.id, name: (user.last_name + " " + user.first_name).trim(), role: user.role };
 }
 
-const IMAGE_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif"];
-const CHAT_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "pdf", "doc", "docx", "ppt", "pptx", "txt", "zip", "rar", "mp4", "mov", "xls", "xlsx"];
-
 async function maxFileBytes(env: Env): Promise<number> {
   let mb = parseInt(await db.getSetting(env.DB, "max_file_size", "15"), 10);
   if (!mb || mb < 1) mb = 15;
   return mb * 1024 * 1024;
-}
-
-async function formatMessage(env: Env, m: MessageRow) {
-  const deleted = m.is_deleted === 1;
-
-  let reply = null;
-  if (m.reply_to) {
-    const replyMsg = await db.getMessage(env.DB, m.reply_to);
-    if (replyMsg) {
-      let replyBody = "";
-      if (replyMsg.body) replyBody = replyMsg.body;
-      reply = {
-        id: replyMsg.id,
-        body: Array.from(replyBody).slice(0, 80).join(""),
-        file_name: replyMsg.file_name,
-      };
-    }
-  }
-
-  let fileUrl: string | null = null;
-  if (m.file_path && !deleted) {
-    fileUrl = "/files/chat/" + m.file_path;
-  }
-
-  let isImage = false;
-  if (m.file_name && !deleted) {
-    isImage = IMAGE_EXTS.indexOf(fileExt(m.file_name)) !== -1;
-  }
-
-  let sizeText: string | null = null;
-  if (m.file_size && !deleted) {
-    sizeText = formatSize(m.file_size);
-  }
-
-  let body = m.body;
-  let fileName = m.file_name;
-  if (deleted) {
-    body = null;
-    fileName = null;
-  }
-
-  let senderName = "";
-  if (m.sender_name) senderName = m.sender_name;
-
-  return {
-    id: m.id,
-    sender_id: m.sender_id,
-    sender_name: senderName,
-    body: body,
-    file_name: fileName,
-    file_path: fileUrl,
-    file_size: sizeText,
-    is_image: isImage,
-    reply: reply,
-    is_deleted: deleted,
-    is_edited: !!m.edited_at,
-    is_read: m.is_read === 1,
-    time: fmtTime(m.created_at),
-    date: fmtDate(m.created_at),
-    ts: sqlToSeconds(m.created_at),
-  };
 }
 
 async function handleLogin(ctx: Ctx, form: FormData): Promise<Response> {
@@ -467,189 +403,6 @@ async function handleDeleteMaterial(ctx: Ctx, form: FormData, user: User): Promi
   return jsonResponse({ ok: true });
 }
 
-async function handleChatList(ctx: Ctx, user: User): Promise<Response> {
-  const chats = await db.getUserChats(ctx.env.DB, user.id);
-  const result = [];
-  for (let i = 0; i < chats.length; i++) {
-    const ch = chats[i];
-    let lastTs = 0;
-    if (ch.last_at) lastTs = sqlToSeconds(ch.last_at);
-    result.push({
-      other_id: ch.other_id,
-      other_name: ch.other_name,
-      last_msg: ch.last_msg,
-      last_file: ch.last_file,
-      last_ts: lastTs,
-      unread: ch.unread,
-      is_muted: ch.is_muted === 1,
-    });
-  }
-  return jsonResponse({ ok: true, chats: result });
-}
-
-async function handleChatSearch(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const q = cleanText(str(form, "q"));
-  if (q.length < 2) return jsonResponse({ ok: true, users: [] });
-  const found = await db.searchUsers(ctx.env.DB, q, user.id);
-  const users = [];
-  for (let i = 0; i < found.length; i++) {
-    users.push({
-      id: found[i].id,
-      name: found[i].last_name + " " + found[i].first_name,
-      email: found[i].email,
-      role: found[i].role,
-    });
-  }
-  return jsonResponse({ ok: true, users: users });
-}
-
-async function handleChatOpen(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const otherId = toInt(str(form, "other_id"));
-  if (!otherId) return fail("other_id required");
-  if (await db.getChatSetting(ctx.env.DB, otherId, user.id, "is_blocked")) {
-    return fail("Цей користувач вас заблокував.");
-  }
-  const other = await db.getUser(ctx.env.DB, otherId);
-  if (!other || other.role === "pending") return fail("Користувача не знайдено");
-
-  const chatId = await db.getOrCreateChat(ctx.env.DB, user.id, otherId);
-  const rows = await db.getMessages(ctx.env.DB, chatId, 30, 0);
-  rows.reverse();
-  await db.markChatRead(ctx.env.DB, chatId, user.id);
-
-  const messages = [];
-  for (let i = 0; i < rows.length; i++) {
-    messages.push(await formatMessage(ctx.env, rows[i]));
-  }
-  return jsonResponse({
-    ok: true,
-    chat_id: chatId,
-    other_name: other.last_name + " " + other.first_name,
-    other_id: otherId,
-    is_blocked: await db.getChatSetting(ctx.env.DB, user.id, otherId, "is_blocked"),
-    is_muted: await db.getChatSetting(ctx.env.DB, user.id, otherId, "is_muted"),
-    messages: messages,
-  });
-}
-
-async function handleChatSend(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const chatId = toInt(str(form, "chat_id"));
-  const body = cleanArea(str(form, "body"));
-
-  const chat = await db.getChat(ctx.env.DB, chatId, user.id);
-  if (!chat) return fail("Чат не знайдено");
-
-  let otherId = chat.user_b;
-  if (chat.user_a !== user.id) otherId = chat.user_a;
-  if (await db.getChatSetting(ctx.env.DB, otherId, user.id, "is_blocked")) {
-    return fail("Ви заблоковані цим користувачем.");
-  }
-
-  let fileName: string | null = null;
-  let filePath: string | null = null;
-  let fileSize: number | null = null;
-
-  const file = getFile(form, "file");
-  if (file) {
-    if (file.size > (await maxFileBytes(ctx.env))) return fail("Файл завеликий");
-    const ext = fileExt(file.name);
-    if (CHAT_EXTS.indexOf(ext) === -1) return fail("Цей тип файлу не дозволений: " + ext);
-
-    const storedName = "f_" + Date.now() + "_" + randomHex(3) + "." + ext;
-    await ctx.env.FILES.put("chat/" + storedName, file.stream(), {
-      httpMetadata: { contentType: file.type || "application/octet-stream" },
-    });
-    fileName = safeFileName(file.name);
-    filePath = storedName;
-    fileSize = file.size;
-  }
-
-  if (!body && !filePath) return fail("Порожнє повідомлення");
-
-  let replyTo: number | null = null;
-  const replyValue = toInt(str(form, "reply_to"));
-  if (replyValue > 0) replyTo = replyValue;
-
-  let bodyToSave: string | null = body;
-  if (!bodyToSave) bodyToSave = null;
-
-  const created = nowSql();
-  const res = await ctx.env.DB
-    .prepare("INSERT INTO messages (chat_id, sender_id, body, file_name, file_path, file_size, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(chatId, user.id, bodyToSave, fileName, filePath, fileSize, replyTo, created)
-    .run();
-
-  const saved = await db.getMessage(ctx.env.DB, res.meta.last_row_id);
-  const message = await formatMessage(ctx.env, saved as MessageRow);
-  message.sender_name = user.last_name + " " + user.first_name;
-  return jsonResponse({ ok: true, msg: message });
-}
-
-async function handleChatMessages(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const chatId = toInt(str(form, "chat_id"));
-  const beforeId = toInt(str(form, "before_id"));
-  const chat = await db.getChat(ctx.env.DB, chatId, user.id);
-  if (!chat) return jsonResponse({ ok: false });
-
-  const rows = await db.getMessages(ctx.env.DB, chatId, 20, beforeId);
-  rows.reverse();
-  const messages = [];
-  for (let i = 0; i < rows.length; i++) {
-    messages.push(await formatMessage(ctx.env, rows[i]));
-  }
-  return jsonResponse({ ok: true, messages: messages });
-}
-
-async function handleChatRead(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const chatId = toInt(str(form, "chat_id"));
-  const chat = await db.getChat(ctx.env.DB, chatId, user.id);
-  if (!chat) return jsonResponse({ ok: false });
-  await db.markChatRead(ctx.env.DB, chatId, user.id);
-  return jsonResponse({ ok: true });
-}
-
-async function handleChatSetting(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const otherId = toInt(str(form, "other_id"));
-  const field = str(form, "field");
-  const value = toInt(str(form, "value")) ? 1 : 0;
-  if (field !== "is_blocked" && field !== "is_muted") return fail("Invalid field");
-  if (!otherId) return fail("other_id required");
-  await db.setChatSetting(ctx.env.DB, user.id, otherId, field, value);
-  return jsonResponse({ ok: true });
-}
-
-async function handleChatClear(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const chatId = toInt(str(form, "chat_id"));
-  const chat = await db.getChat(ctx.env.DB, chatId, user.id);
-  if (!chat) return jsonResponse({ ok: false });
-
-  const paths = await db.getChatFilePaths(ctx.env.DB, chatId);
-  for (let i = 0; i < paths.length; i++) {
-    await ctx.env.FILES.delete("chat/" + paths[i]);
-  }
-  await db.deleteChatMessages(ctx.env.DB, chatId);
-  return jsonResponse({ ok: true });
-}
-
-async function handleChatEdit(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const id = toInt(str(form, "msg_id"));
-  const body = cleanArea(str(form, "body"));
-  if (!body) return fail("Порожній текст");
-  const ok = await db.editMessage(ctx.env.DB, id, user.id, body);
-  return jsonResponse({ ok: ok });
-}
-
-async function handleChatDelete(ctx: Ctx, form: FormData, user: User): Promise<Response> {
-  const id = toInt(str(form, "msg_id"));
-  const msg = await db.getMessage(ctx.env.DB, id);
-  if (!msg || msg.sender_id !== user.id) return jsonResponse({ ok: false });
-  if (msg.file_path) {
-    await ctx.env.FILES.delete("chat/" + msg.file_path);
-  }
-  const ok = await db.deleteMessage(ctx.env.DB, id, user.id);
-  return jsonResponse({ ok: ok });
-}
-
 export async function handleExport(ctx: Ctx): Promise<Response> {
   const user = await auth.currentUser(ctx.env, ctx.request);
   if (!user) return jsonResponse({ ok: false, msg: "Не авторизовано." }, 401);
@@ -697,18 +450,6 @@ const userHandlers: Record<string, UserHandler> = {
   get_materials: handleGetMaterials,
   upload_material: handleUploadMaterial,
   delete_material: handleDeleteMaterial,
-  chat_list: (ctx, form, user) => handleChatList(ctx, user),
-  chat_search: handleChatSearch,
-  chat_open: handleChatOpen,
-  chat_send: handleChatSend,
-  chat_messages: handleChatMessages,
-  chat_read: handleChatRead,
-  chat_setting: handleChatSetting,
-  chat_clear: handleChatClear,
-  chat_edit_msg: handleChatEdit,
-  chat_delete_msg: handleChatDelete,
-  chat_unread_count: async (ctx, form, user) =>
-    jsonResponse({ ok: true, unread: await db.countUnreadMessages(ctx.env.DB, user.id) }),
 };
 
 type PublicHandler = (ctx: Ctx, form: FormData) => Promise<Response>;
