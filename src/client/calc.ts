@@ -6,6 +6,27 @@ function line(text: string, kind: string): string {
   return '<div class="da-calc-line da-calc-line--' + kind + '">' + text + "</div>";
 }
 
+// Підбирає k оцінок із 10, 11, 12 так, щоб сума була не меншою за потрібну.
+// Повертає null, якщо навіть усі дванадцятки не допоможуть.
+export function pickGrades(k: number, needTotal: number): number[] | null {
+  let total = Math.ceil(needTotal - 0.000001);
+  if (total < 10 * k) total = 10 * k;
+  if (total > 12 * k) return null;
+  const extra = total - 10 * k;
+  const each = Math.floor(extra / k);
+  const rest = extra % k;
+  const grades: number[] = [];
+  for (let i = 0; i < k; i++) {
+    let g = 10 + each;
+    if (i < rest) g++;
+    grades.push(g);
+  }
+  grades.sort(function (a, b) {
+    return b - a;
+  });
+  return grades;
+}
+
 export function runCalc(): void {
   const select = byId("da-calc-subject") as HTMLSelectElement | null;
   const goalInput = byId("da-calc-goal") as HTMLInputElement | null;
@@ -33,10 +54,16 @@ export function runCalc(): void {
       html += line("Цей бал уже досягнуто", "ok");
     } else {
       for (let k = 1; k <= 5; k++) {
-        const need = Math.ceil(((goal * (count + k) - sum) / k) * 10) / 10;
         const text = "Ще " + k + " " + WORDS[k - 1] + ": ";
-        if (need > 12) html += line(text + "не вийде", "no");
-        else html += line(text + "треба в середньому " + need.toFixed(1), "ok");
+        const grades = pickGrades(k, goal * (count + k) - sum);
+        if (!grades) {
+          html += line(text + "не вийде", "no");
+        } else {
+          let added = 0;
+          for (let i = 0; i < grades.length; i++) added += grades[i];
+          const result = (sum + added) / (count + k);
+          html += line(text + "треба отримати " + grades.join(", ") + " (середній буде " + result.toFixed(1) + ")", "ok");
+        }
       }
     }
   }
