@@ -140,7 +140,7 @@ export async function renderHeader(env: Env, user: User, teacher: boolean): Prom
     '<button class="da-view-btn" id="da-view-grid" data-view="grid" title="Сітка"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>' +
     "</div></div></div>" +
     '<div class="da-settings-section"><div class="da-settings-label">Дедлайни</div>' +
-    '<div class="da-settings-row"><div style="flex:1"><div class="da-settings-row-text">⏰ Нагадування про дедлайни</div><div class="da-settings-row-sub">Сповіщення у браузері</div></div></div>' +
+    '<div class="da-settings-row"><div style="flex:1"><div class="da-settings-row-text">Нагадування про дедлайни</div><div class="da-settings-row-sub">Сповіщення у браузері</div></div></div>' +
     '<div class="da-seg" id="da-deadline-seg" style="margin-top:8px">' +
     '<button class="da-seg-btn" data-val="off">Вимк</button><button class="da-seg-btn active" data-val="1">1 день</button><button class="da-seg-btn" data-val="3">3 дні</button><button class="da-seg-btn" data-val="7">7 днів</button></div></div>' +
     '<div class="da-settings-section"><div class="da-settings-label">Формат та мова</div>' +
