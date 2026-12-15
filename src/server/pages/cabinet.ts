@@ -164,7 +164,7 @@ function scheduleView(schedule: ScheduleRow[], overall: number): string {
   if (overall > 0) {
     html +=
       '<div class="da-avg-hero"><div class="da-avg-ring" style="--pct:' + Math.round((overall / 12) * 100) + '%"><span class="da-avg-num">' +
-      overall.toFixed(1) + '</span></div><div class="da-avg-meta"><div class="da-avg-title">Середній бал</div><div class="da-avg-sub">за поточний семестр</div></div></div>';
+      overall.toFixed(1) + '</span></div><div class="da-avg-meta"><div class="da-avg-title">Середній бал</div><div class="da-avg-sub">за всі оцінки</div></div></div>';
   }
   html += '<h2 class="da-panel-title">Розклад</h2>';
 

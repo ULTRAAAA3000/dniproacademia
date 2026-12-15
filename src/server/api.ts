@@ -272,6 +272,19 @@ async function studentName(env: Env, id: number): Promise<string> {
   return (student.last_name + " " + student.first_name).trim();
 }
 
+// Предмет для оцінки: вчитель із закріпленим предметом ставить оцінки лише з нього,
+// а предмет має існувати в цьому класі. Порожній рядок означає, що предмет невірний.
+async function gradeSubject(env: Env, user: User, form: FormData, classId: number): Promise<string> {
+  let subject = cleanText(str(form, "subject"));
+  if (user.subject) subject = user.subject;
+  if (!subject) return "";
+  const subjects = await db.getClassSubjects(env.DB, classId);
+  for (let i = 0; i < subjects.length; i++) {
+    if (subjects[i].name === subject) return subject;
+  }
+  return "";
+}
+
 async function handleAddGrade(ctx: Ctx, form: FormData, user: User): Promise<Response> {
   if (user.role !== "teacher") return denied();
   const grade = toInt(str(form, "grade"));
@@ -279,12 +292,12 @@ async function handleAddGrade(ctx: Ctx, form: FormData, user: User): Promise<Res
 
   const studentId = toInt(str(form, "student_id"));
   const classId = toInt(str(form, "class_id"));
-  const subject = cleanText(str(form, "subject"));
   const description = cleanText(str(form, "description"));
 
   if (!(await canUseClass(ctx.env, user, classId))) return denied();
   if (!(await db.isClassMember(ctx.env.DB, studentId, classId))) return fail("Учня не знайдено в класі.");
-  if (!subject) return fail("Вкажіть предмет.");
+  const subject = await gradeSubject(ctx.env, user, form, classId);
+  if (!subject) return fail("Вкажіть предмет цього класу.");
 
   const res = await ctx.env.DB
     .prepare("INSERT INTO grades (student_id, teacher_id, class_id, subject, grade, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -333,7 +346,6 @@ async function handleSetFinalGrade(ctx: Ctx, form: FormData, user: User): Promis
   const grade = toInt(str(form, "grade"));
   if (grade < 1 || grade > 12) return fail("Оцінка від 1 до 12.");
 
-  const subject = cleanText(str(form, "subject"));
   const studentId = toInt(str(form, "student_id"));
   const classId = toInt(str(form, "class_id"));
   let semester = toInt(str(form, "semester"));
@@ -341,6 +353,8 @@ async function handleSetFinalGrade(ctx: Ctx, form: FormData, user: User): Promis
 
   if (!(await canUseClass(ctx.env, user, classId))) return denied();
   if (!(await db.isClassMember(ctx.env.DB, studentId, classId))) return fail("Учня не знайдено в класі.");
+  const subject = await gradeSubject(ctx.env, user, form, classId);
+  if (!subject) return fail("Вкажіть предмет цього класу.");
 
   await ctx.env.DB
     .prepare(
